@@ -26,6 +26,9 @@ export function Navbar({ menus }: { menus?: Partial<SiteMenus> | null }) {
     ...item,
     ...(menus?.[item.key] ?? DEFAULT_SITE_MENUS[item.key]),
   })).filter(({ visible }) => visible)
+  // 마케팅 대행은 테두리 단추로 따로 그린다 — 일반 메뉴 줄에서는 뺀다.
+  const marketing = items.find(({ key }) => key === 'marketing')
+  const links = items.filter(({ key }) => key !== 'marketing')
 
   useEffect(() => {
     if (!menuOpen) return
@@ -75,7 +78,7 @@ export function Navbar({ menus }: { menus?: Partial<SiteMenus> | null }) {
           </button>
 
           <nav aria-label="주요 메뉴" className="ml-auto hidden min-w-0 items-center justify-end gap-x-8 md:flex">
-            {items.map(({ key, href, name }) => {
+            {links.map(({ key, href, name }) => {
               const active = isActive(href)
               const className = `inline-flex min-h-10 items-center whitespace-nowrap border-b text-sm transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum ${active ? 'border-plum font-medium text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`
               return key === 'explore' ? (
@@ -86,15 +89,17 @@ export function Navbar({ menus }: { menus?: Partial<SiteMenus> | null }) {
             })}
 
             {/* 마케팅 대행 링크는 옅은 테두리로 다른 메뉴와 구분한다. */}
-            <Link
-              href="/marketing"
-              aria-current={pathname === '/marketing' ? 'page' : undefined}
-              className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum ${
-                pathname === '/marketing' ? 'border-ink/40 font-medium text-ink' : 'border-line text-ink-soft hover:border-ink/30 hover:text-ink'
-              }`}
-            >
-              마케팅 대행
-            </Link>
+            {marketing && (
+              <Link
+                href={marketing.href}
+                aria-current={pathname === marketing.href ? 'page' : undefined}
+                className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum ${
+                  pathname === marketing.href ? 'border-ink/40 font-medium text-ink' : 'border-line text-ink-soft hover:border-ink/30 hover:text-ink'
+                }`}
+              >
+                {marketing.name}
+              </Link>
+            )}
 
             {/* 가장 하고 싶은 일 — 유일하게 색을 채운 버튼으로 둔다.
                 페이지를 옮기지 않고 그 자리에서 폼을 띄운다. */}
@@ -121,7 +126,7 @@ export function Navbar({ menus }: { menus?: Partial<SiteMenus> | null }) {
           className="absolute inset-x-0 top-full border-b border-line bg-paper px-4 pt-2 pb-5 shadow-[0_20px_40px_-30px_rgb(21_23_28/0.5)] md:hidden"
         >
           <ul className="flex flex-col">
-            {items.map(({ key, href, name }) => {
+            {links.map(({ key, href, name }) => {
               const active = isActive(href)
               const className = `flex min-h-12 w-full items-center border-b border-line text-[15px] ${active ? 'font-semibold text-ink' : 'text-ink-soft'}`
               return (
@@ -134,15 +139,17 @@ export function Navbar({ menus }: { menus?: Partial<SiteMenus> | null }) {
                 </li>
               )
             })}
-            <li>
-              <Link
-                href="/marketing"
-                aria-current={pathname === '/marketing' ? 'page' : undefined}
-                className={`flex min-h-12 w-full items-center border-b border-line text-[15px] ${pathname === '/marketing' ? 'font-semibold text-ink' : 'text-ink-soft'}`}
-              >
-                마케팅 대행
-              </Link>
-            </li>
+            {marketing && (
+              <li>
+                <Link
+                  href={marketing.href}
+                  aria-current={pathname === marketing.href ? 'page' : undefined}
+                  className={`flex min-h-12 w-full items-center border-b border-line text-[15px] ${pathname === marketing.href ? 'font-semibold text-ink' : 'text-ink-soft'}`}
+                >
+                  {marketing.name}
+                </Link>
+              </li>
+            )}
           </ul>
           <button
             type="button"

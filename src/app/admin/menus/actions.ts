@@ -29,7 +29,9 @@ export async function updateSiteMenus(input: SiteMenus): Promise<Result> {
     console.error('[menus] 메뉴 저장 실패:', error.message)
     return {
       ok: false,
-      error: /site_menus|schema cache/i.test(error.message)
+      error: /site_menus_key_check/i.test(error.message)
+        ? '마케팅 대행 메뉴를 저장할 칸이 없습니다. 0040_site_menus_marketing.sql 을 실행해 주세요.'
+        : /site_menus|schema cache/i.test(error.message)
         ? '메뉴 설정 표가 없습니다. 0029_site_menus.sql 을 실행해 주세요.'
         : '메뉴 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.',
     }

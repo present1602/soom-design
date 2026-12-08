@@ -35,7 +35,7 @@ export function MenuManager({ menus, loadError }: { menus: SiteMenus; loadError:
       }}
     >
       <p className="text-sm leading-relaxed text-neutral-500">
-        소개·탐색·FAQ 메뉴를 관리합니다. 숨김으로 설정하면 상단 메뉴에서 빠지며, 페이지 주소로는 계속 접근할 수 있습니다.
+        소개·탐색·FAQ·마케팅 대행 메뉴를 관리합니다. 숨김으로 설정하면 상단 메뉴에서 빠지며, 페이지 주소로는 계속 접근할 수 있습니다.
       </p>
       {loadError && <p role="alert" className="mt-4 rounded-lg bg-amber-50 px-3.5 py-3 text-sm text-amber-800">{loadError}</p>}
       <fieldset disabled={pending || !!loadError} className="mt-5 space-y-4 disabled:opacity-60">
