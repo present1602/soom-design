@@ -1,6 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
+import { SITE_PRICES_TAG } from '@/lib/site-prices'
 import { getAdminUser } from '@/lib/admin-auth'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import {
@@ -214,6 +215,10 @@ function refreshSpecialties() {
   revalidatePath('/admin/settings')
   revalidatePath('/explore')
   revalidatePath('/studio')
+  /* 홈 플랜 카드·소개 견적표가 분야 가격(랜딩페이지 개발·웹사이트 개발)을 읽는다(site-prices.ts) */
+  updateTag(SITE_PRICES_TAG)
+  revalidatePath('/')
+  revalidatePath('/about')
 }
 
 export async function addSpecialty(name: string): Promise<Result> {

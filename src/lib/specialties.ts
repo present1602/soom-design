@@ -193,6 +193,13 @@ export async function listExploreSpecialties(): Promise<
   )
 }
 
+/* 숨긴 분야까지 이름과 범위별 가격만 — 홈·소개 가격(site-prices.ts)이 쓴다.
+   디자이너 쓰임 수는 세지 않는다(listAllSpecialties 보다 가볍다) */
+export async function listSpecialtiesWithPrices(): Promise<Specialty[]> {
+  if (!supabaseAdmin) return []
+  return (await readSpecialties(false)) ?? []
+}
+
 /* 어드민용 — 꺼 둔 것까지 전부. 각 분야를 쓰는 디자이너 수를 함께 센다.
 
    끄거나 이름을 바꾸기 전에 "몇 명이 쓰고 있는지" 보여줘야 한다 —

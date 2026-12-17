@@ -3,12 +3,32 @@
 
    서버·클라이언트 양쪽에서 불러 쓰므로 'use client' 를 붙이지 않는다. */
 
-/* 기본형 — was(줄 긋는 정가) → price(정상가) → 사례 게재 동의 시 caseDiscount 만큼 더 할인 */
-export const LANDING_PRICE = {
-  was: 490_000,
-  price: 399_000,
-  caseDiscount: 100_000,
-} as const
+/* 홈 플랜 카드·소개 견적표가 보여 주는 판매가(price)와 줄 긋는 원래 가격(was).
+
+   랜딩페이지·일반 웹사이트는 어드민 설정 → 전문 분야의 '디자인 + 개발' 기본 칸
+   (판매가·원래 가격)을 읽는다(site-prices.ts 의 getSitePrices). 아래 DEFAULT_SITE_PRICES 는
+   DB 를 못 읽을 때만 쓰는 대비값이다 — 화면 금액을 바꾸려면 어드민에서 고친다.
+   프리미엄은 어드민에 켤 칸이 없어(분야 프리미엄은 의뢰 폼 노출 스위치를 겸한다) 이 값을 쓴다. */
+export type SalePrice = { price: number; was: number | null }
+export type SitePrices = Record<SiteKind, SalePrice>
+
+export const DEFAULT_SITE_PRICES: SitePrices = {
+  landing: { price: 390_000, was: 490_000 },
+  website: { price: 890_000, was: 1_290_000 },
+  premium: { price: 2_990_000, was: 5_000_000 },
+}
+
+/* 어드민 전문 분야 이름 → 이 화면의 상품. 분야 이름을 바꾸면 여기도 바꾼다(못 찾으면 대비값) */
+export const PRICE_SPECIALTY: Partial<Record<SiteKind, string>> = {
+  landing: '랜딩페이지 개발',
+  website: '웹사이트 개발',
+}
+
+/* 원래 가격 대비 할인율(반올림 %). 원래 가격이 없거나 판매가보다 크지 않으면 null */
+export function discountPercent({ price, was }: SalePrice): number | null {
+  if (was == null || was <= price) return null
+  return Math.round((1 - price / was) * 100)
+}
 
 /* 소개 견적표의 '랜딩페이지 기본형' 줄 아래 짧은 목록 */
 export const LANDING_BASE_POINTS = [
@@ -25,26 +45,13 @@ export const LANDING_INCLUDES = [
   { title: '1년 무상 배포·서버 관리', note: '1년간 무료로 서버 관리를 해드립니다.' },
 ] as const
 
-/* 일반 웹사이트·프리미엄 — 기능을 골라 더하는 대신 상담으로 견적을 정한다.
-   홈 가격 카드(app/page.tsx)와 소개 견적표가 같은 숫자를 쓴다. */
-export const WEBSITE_PRICE = {
-  was: 990_000,
-  price: 890_000,
-  caseDiscount: 100_000,
-} as const
-
-export const PREMIUM_PRICE = {
-  was: 5_000_000,
-  price: 2_990_000,
-} as const
-
 export type SiteKind = 'landing' | 'website' | 'premium'
 
-/* 견적표 맨 위 유형 고르기. landing 만 아래에서 기능을 골라 더한다 */
+/* 견적표 맨 위 유형 고르기. landing 만 아래에서 기능을 골라 더한다.
+   금액은 SitePrices 에서 id 로 찾는다 */
 export const SITE_KINDS: {
   id: SiteKind
   label: string
-  price: number
   tagline: string
   /* website·premium — 기본 제공 범위. note 는 그 줄 아래 작은 회색 글씨 */
   includes?: readonly (string | { title: string; note: string })[]
@@ -54,13 +61,11 @@ export const SITE_KINDS: {
   {
     id: 'landing',
     label: '랜딩페이지',
-    price: LANDING_PRICE.price,
     tagline: '랜딩페이지는 기본적으로 원페이지 반응형 웹사이트입니다.',
   },
   {
     id: 'website',
     label: '일반 웹사이트 / 기업형 홈페이지',
-    price: WEBSITE_PRICE.price,
     tagline: '기업 홍보에 적합한 가장 일반적인 홈페이지',
     inquiryLabel: '일반 웹사이트 / 기업형 홈페이지',
     includes: [
@@ -79,7 +84,6 @@ export const SITE_KINDS: {
   {
     id: 'premium',
     label: '프리미엄 맞춤형 홈페이지',
-    price: PREMIUM_PRICE.price,
     tagline: '기획부터 기능까지 원하는 대로 맞춰 만듭니다',
     inquiryLabel: '프리미엄 맞춤형 홈페이지',
     includes: [
@@ -204,8 +208,8 @@ export const ADD_ONS: readonly AddOn[] = [
   },
 ]
 
-/* 견적표 아래 이벤트 — 합계에서 이만큼 더 내려간다(LANDING_PRICE.caseDiscount 와 같은 금액) */
-export const ESTIMATE_EVENT_LABEL = '11월 한정 10만원 추가할인 이벤트 (선착순 5팀)'
+/* 원래 가격보다 낮게 파는 동안 붙이는 이름 — 홈 히어로 띠·플랜 카드·소개 견적표가 같이 쓴다 */
+export const OPEN_EVENT_LABEL = '오픈 이벤트 특가'
 
 /* 견적 예시 — 고르면 아래 견적표가 그 구성으로 바뀐다 */
 export const ESTIMATE_PRESETS: { label: string; ids: readonly string[] }[] = [

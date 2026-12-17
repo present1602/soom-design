@@ -8,21 +8,20 @@ import { InquiryModal } from './inquiry/inquiry-modal'
    가격은 바로 위 플랜 카드에 이미 있어 여기서 다시 늘어놓지 않는다.
    가운데 정렬로 한 문장 · 한 버튼만 두고, 아래에서 번지는 장밋빛으로
    마지막 구간임을 알린다. */
-/* was 는 할인 전 금액 — 줄을 그어 지금 금액 위에 작게 둔다 */
+/* price 는 판매가, was 는 할인 전 원래 가격(줄을 긋는다) — 둘 다 어드민 분야 가격에서 온다 */
 export type HomePrice = {
   label: string
   price: number
-  was?: number
-  /* 사례 게재 조건으로 더 깎아 주는 금액 — 있으면 할인 문구를 띄운다 */
-  caseDiscount?: number
+  was?: number | null
+  /* 히어로 '오픈 이벤트 특가' 띠에 올리는 상품 */
+  event?: boolean
   startingAt?: boolean
   description?: string
   items: string[]
 }
 
-export function HomeCta({ prices }: { prices: HomePrice[] }) {
+export function HomeCta() {
   const [open, setOpen] = useState(false)
-  const discount = prices.find((p) => p.caseDiscount != null)?.caseDiscount
 
   return (
     <section aria-labelledby="home-inquiry-title" className="relative overflow-hidden py-24 text-center md:py-28">
@@ -61,7 +60,6 @@ export function HomeCta({ prices }: { prices: HomePrice[] }) {
         </button>
 
         <div className="space-y-0.5 text-xs leading-relaxed text-ink-faint">
-          {discount != null && <p>{discount / 10_000}만원 추가 할인은 오픈 이벤트 사례 게재 조건부로 적용되는 한시적인 이벤트 할인입니다.</p>}
           <p>VAT 별도 · 개발 범위에 따라 가격이 달라집니다</p>
         </div>
       </div>

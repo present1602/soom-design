@@ -9,16 +9,17 @@ import {
   ADD_ONS,
   CONSULT_NOTE,
   ADD_ON_GROUPS,
-  ESTIMATE_EVENT_LABEL,
   ESTIMATE_PRESETS,
   LANDING_BASE_POINTS,
-  LANDING_PRICE,
+  OPEN_EVENT_LABEL,
   SITE_KINDS,
-  WEBSITE_PRICE,
+  discountPercent,
   manwon,
   won,
   type AddOn,
+  type SalePrice,
   type SiteKind,
+  type SitePrices,
 } from '@/lib/landing-package'
 
 /* 기본형 + 추가 기능 견적표.
@@ -27,10 +28,13 @@ import {
    위의 '견적 예시' 버튼은 대표 구성을 한 번에 고른다.
 
    금액은 안내용이다 — 서버에 보내거나 저장하지 않는다. 실제 견적은 상담에서
-   정하므로 합계 아래에 그 점을 적어 둔다. */
+   정하므로 합계 아래에 그 점을 적어 둔다.
+   유형별 판매가·원래 가격은 어드민 분야 가격을 서버에서 읽어 넘긴다(site-prices.ts). */
 const DEFAULT_PRESET = 1
 
-export function EstimateBuilder() {
+export function EstimateBuilder({ prices }: { prices: SitePrices }) {
+  const landing = prices.landing
+  const landingPct = discountPercent(landing)
   /* 랜딩페이지만 기능을 골라 더한다. 웹사이트·프리미엄은 상담으로 견적을 정하므로 체크 없이 안내만 */
   const [kind, setKind] = useState<SiteKind>('landing')
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(ESTIMATE_PRESETS[DEFAULT_PRESET].ids))
@@ -51,8 +55,8 @@ export function EstimateBuilder() {
   }
 
   const chosen = ADD_ONS.filter((a) => picked.has(a.id))
-  const min = LANDING_PRICE.price + chosen.reduce((s, a) => s + a.price, 0)
-  const max = LANDING_PRICE.price + chosen.reduce((s, a) => s + (a.maxPrice ?? a.price), 0)
+  const min = landing.price + chosen.reduce((s, a) => s + a.price, 0)
+  const max = landing.price + chosen.reduce((s, a) => s + (a.maxPrice ?? a.price), 0)
   const open = chosen.some((a) => a.startingAt)
   const activePreset = ESTIMATE_PRESETS.findIndex(
     (p) => p.ids.length === picked.size && p.ids.every((id) => picked.has(id)),
@@ -60,7 +64,6 @@ export function EstimateBuilder() {
 
   /* 최소 금액만 보여 준다 — 범위 항목(회원가입)이나 맞춤 개발이 들어 있으면 '~' 로 더 늘 수 있음을 알린다 */
   const range = (lo: number, hi: number) => `${won(lo)}${open || lo !== hi ? '~' : ''}`
-  const finalRange = range(min - LANDING_PRICE.caseDiscount, max - LANDING_PRICE.caseDiscount)
 
   /* 의뢰 폼에 넘길 고른 기능 이름 — 폼에서 '랜딩페이지 기본형' 아래 '+' 줄로 보인다(금액은 상담에서 정한다) */
   const chosenTitles = chosen.map((a) => a.title)
@@ -72,7 +75,7 @@ export function EstimateBuilder() {
       {/* 유형 — 랜딩페이지만 아래에서 기능을 고른다 */}
       <div role="radiogroup" aria-label="사이트 유형" className="grid gap-2.5 sm:grid-cols-3">
         {SITE_KINDS.map((k) => (
-          <KindCard key={k.id} k={k} checked={kind === k.id} onPick={() => setKind(k.id)} />
+          <KindCard key={k.id} k={k} price={prices[k.id]} checked={kind === k.id} onPick={() => setKind(k.id)} />
         ))}
       </div>
 
@@ -105,7 +108,15 @@ export function EstimateBuilder() {
                   <p className="text-[15px] font-bold text-neutral-900">랜딩페이지 기본형</p>
                 </div>
               </div>
-              <p className="shrink-0 text-[15px] font-bold tabular-nums text-neutral-900">{won(LANDING_PRICE.price)}~</p>
+              <p className="shrink-0 text-right text-[15px] font-bold tabular-nums text-neutral-900">
+                {landingPct != null && landing.was != null && (
+                  <s className="mr-1.5 text-xs font-medium text-neutral-400">
+                    <span className="sr-only">할인 전 </span>
+                    {won(landing.was)}
+                  </s>
+                )}
+                {won(landing.price)}~
+              </p>
             </div>
             {/* 기본형에 들어 있는 것 — 제목 글자 줄에 맞춰 들여 쓴다 */}
             <ul className="mt-3 grid gap-x-4 gap-y-1.5 pl-10 sm:grid-cols-2">
@@ -151,7 +162,7 @@ export function EstimateBuilder() {
             <ul className="mt-5 space-y-2.5 border-t border-white/10 pt-5 text-sm">
               <li className="flex justify-between gap-3">
                 <span className="text-white/80">랜딩페이지 기본형</span>
-                <span className="shrink-0 tabular-nums">{won(LANDING_PRICE.price)}</span>
+                <span className="shrink-0 tabular-nums">{won(landing.price)}</span>
               </li>
               {chosen.map((a) => (
                 <li key={a.id} className="flex justify-between gap-3">
@@ -162,7 +173,7 @@ export function EstimateBuilder() {
               {chosen.length === 0 && <li className="text-xs text-white/40">추가 기능을 고르면 여기에 더해집니다</li>}
             </ul>
 
-            {/* 합계가 주인공 — 이벤트 할인은 그 아래 작은 배지로 덧붙인다 */}
+            {/* 합계가 주인공 — 오픈 특가 안내는 그 아래 작은 배지로 덧붙인다 */}
             <div className="mt-5 border-t border-white/10 pt-5">
               <p className="text-sm text-white/70">합계</p>
               <p aria-live="polite" className="mt-1 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums text-white">
@@ -171,16 +182,7 @@ export function EstimateBuilder() {
               </p>
             </div>
 
-            <div className="mt-4 rounded-xl bg-violet-500/15 px-3.5 py-3 ring-1 ring-inset ring-violet-400/30">
-              <p className="flex items-start gap-1.5 text-[11.5px] font-semibold leading-snug text-violet-200">
-                <span aria-hidden className="text-orange-300">✦</span>
-                {ESTIMATE_EVENT_LABEL}
-              </p>
-              <p className="mt-1.5 text-sm text-white/80">
-                <b className="font-extrabold tabular-nums text-violet-300">{finalRange}</b>
-              </p>
-              <p className="mt-0.5 text-[11px] text-white/45">사례 게재 동의조건</p>
-            </div>
+            {landingPct != null && <EventNote sale={landing} label="랜딩페이지 기본형" />}
 
             {/* 금액을 다 본 뒤, 의뢰 버튼을 누르기 직전에 읽히는 자리 */}
             <p className="mt-4 text-[11.5px] leading-relaxed text-white/50">
@@ -201,34 +203,45 @@ export function EstimateBuilder() {
       <div className="pointer-events-none sticky bottom-3 z-10 mt-6 lg:hidden">
         <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-[#2a2026]/95 px-4 py-3 text-white shadow-lg backdrop-blur">
           <span className="text-base font-extrabold tabular-nums">{range(min, max)}</span>
-          <span className="text-right text-[11px] text-white/70">
-            이벤트 적용 시 <b className="font-bold tabular-nums text-violet-300">{finalRange}</b>
-          </span>
+          {landingPct != null && (
+            <span className="text-right text-[11px] text-white/70">
+              {OPEN_EVENT_LABEL} <b className="font-bold tabular-nums text-violet-300">{landingPct}% 할인</b> 적용
+            </span>
+          )}
         </div>
       </div>
         </div>
       ) : (
-        <ConsultEstimate site={site} onShowOptions={() => setKind('landing')} />
+        <ConsultEstimate site={site} sale={prices[site.id]} onShowOptions={() => setKind('landing')} />
       )}
     </div>
   )
 }
 
-function KindCard({ k, checked, onPick }: { k: (typeof SITE_KINDS)[number]; checked: boolean; onPick: () => void }) {
+function KindCard({ k, price, checked, onPick }: { k: (typeof SITE_KINDS)[number]; price: SalePrice; checked: boolean; onPick: () => void }) {
+  const pct = discountPercent(price)
   return (
     <label className="flex cursor-pointer flex-col rounded-2xl border border-neutral-200 bg-white px-4 py-3.5 transition hover:border-violet-300 has-checked:border-violet-600 has-checked:bg-violet-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet-500">
       <input type="radio" name="site-kind" value={k.id} checked={checked} onChange={onPick} className="sr-only" />
       <span className="text-[15px] font-bold leading-snug break-keep text-neutral-900">{k.label}</span>
       <span className="mt-1 text-xs leading-relaxed text-neutral-500">{k.tagline}</span>
-      <span className="mt-2 text-sm font-bold tabular-nums text-violet-700">{won(k.price)}~</span>
+      <span className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold tabular-nums text-violet-700">
+        {pct != null && price.was != null && (
+          <s className="text-xs font-medium text-neutral-400">
+            <span className="sr-only">할인 전 </span>
+            {won(price.was)}
+          </s>
+        )}
+        {won(price.price)}~
+        {pct != null && <span className="text-[11px] font-semibold text-violet-500">{pct}%↓</span>}
+      </span>
     </label>
   )
 }
 
 /* 일반 웹사이트·프리미엄 — 고를 기능 없이 기본 제공 범위와 시작가만 보여 준다 */
-function ConsultEstimate({ site, onShowOptions }: { site: (typeof SITE_KINDS)[number]; onShowOptions: () => void }) {
-  /* 사례 게재 할인은 웹사이트에만 있다(홈 가격 카드와 같다) */
-  const discount = site.id === 'website' ? WEBSITE_PRICE.caseDiscount : 0
+function ConsultEstimate({ site, sale, onShowOptions }: { site: (typeof SITE_KINDS)[number]; sale: SalePrice; onShowOptions: () => void }) {
+  const pct = discountPercent(sale)
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
@@ -278,23 +291,12 @@ function ConsultEstimate({ site, onShowOptions }: { site: (typeof SITE_KINDS)[nu
           <div className="mt-5 border-t border-white/10 pt-5">
             <p className="text-sm text-white/70">{site.label}</p>
             <p className="mt-1 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums text-white">
-              {won(site.price)}~
+              {won(sale.price)}~
               <sup className="ml-1 align-super text-[10.5px] font-medium tracking-normal text-white/50">VAT 별도</sup>
             </p>
           </div>
 
-          {discount > 0 && (
-            <div className="mt-4 rounded-xl bg-violet-500/15 px-3.5 py-3 ring-1 ring-inset ring-violet-400/30">
-              <p className="flex items-start gap-1.5 text-[11.5px] font-semibold leading-snug text-violet-200">
-                <span aria-hidden className="text-orange-300">✦</span>
-                {ESTIMATE_EVENT_LABEL}
-              </p>
-              <p className="mt-1.5 text-sm text-white/80">
-                <b className="font-extrabold tabular-nums text-violet-300">{won(site.price - discount)}~</b>
-              </p>
-              <p className="mt-0.5 text-[11px] text-white/45">사례 게재 동의조건</p>
-            </div>
-          )}
+          {pct != null && <EventNote sale={sale} />}
 
           <AboutInquiryButton
             category={ABOUT_INQUIRY_CATEGORY}
@@ -303,6 +305,30 @@ function ConsultEstimate({ site, onShowOptions }: { site: (typeof SITE_KINDS)[nu
           />
         </div>
       </aside>
+    </div>
+  )
+}
+
+/* 견적서 안 오픈 특가 배지 — 줄 그은 원래 가격 → 판매가와 할인율(두 금액으로 계산) */
+function EventNote({ sale, label }: { sale: SalePrice; label?: string }) {
+  const pct = discountPercent(sale)
+  if (pct == null || sale.was == null) return null
+  return (
+    <div className="mt-4 rounded-xl bg-violet-500/15 px-3.5 py-3 ring-1 ring-inset ring-violet-400/30">
+      <p className="flex items-start gap-1.5 text-[11.5px] font-semibold leading-snug text-violet-200">
+        <span aria-hidden className="text-orange-300">✦</span>
+        {OPEN_EVENT_LABEL}
+        {label && <span className="font-medium text-white/50">· {label}</span>}
+      </p>
+      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-sm text-white/80 tabular-nums">
+        <s className="text-white/45">
+          <span className="sr-only">할인 전 </span>
+          {won(sale.was)}
+        </s>
+        <span aria-hidden>→</span>
+        <b className="font-extrabold text-violet-300">{won(sale.price)}~</b>
+        <span className="text-[11.5px] font-bold text-orange-300">{pct}% 할인</span>
+      </p>
     </div>
   )
 }

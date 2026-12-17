@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { HomeFeed } from '@/components/home-feed'
 import { HomeCta, type HomePrice } from '@/components/home-cta'
 import { PriceStack } from '@/components/price-stack'
-import { ABOUT_INQUIRY_CATEGORY, LANDING_INCLUDES, LANDING_PRICE, PREMIUM_PRICE, WEBSITE_PRICE } from '@/lib/landing-package'
+import { ABOUT_INQUIRY_CATEGORY, LANDING_INCLUDES, OPEN_EVENT_LABEL, discountPercent, type SitePrices } from '@/lib/landing-package'
+import { getSitePrices } from '@/lib/site-prices'
 import { AgencyBanner } from '@/components/agency-banner'
 import { HtmlClass } from '@/components/html-class'
 import { ExploreLink } from '@/components/explore-gate'
@@ -21,16 +22,16 @@ import { HeroCollage } from '@/components/home/hero-collage'
    기능은 나중에 붙이고, 그때도 이 화면은 listRecentWorks 자리만 바뀐다. */
 const FEED_LIMIT = 40
 
-/* 홈이 내세우는 상품 — 히어로 이벤트 띠·플랜 카드·의뢰 띠가 같이 쓴다.
+/* 홈이 내세우는 상품 — 히어로 이벤트 띠·플랜 카드가 같이 쓴다.
 
-   was 는 할인 전 금액(줄을 긋는다), price 는 정상가, caseDiscount 는 사례
-   게재에 동의하면 더 깎아 주는 금액이다 — 최종가는 price - caseDiscount.
-   오픈 이벤트 특가(히어로·의뢰 띠)에는 caseDiscount 가 있는 상품만 띄운다. */
-const PRICES: HomePrice[] = [
+   price 는 판매가, was 는 할인 전 원래 가격(줄을 긋는다). 랜딩페이지·일반 웹사이트 금액은
+   어드민 설정 → 전문 분야 가격을 읽는다(site-prices.ts) — 소개 화면 견적표와 같은 값이다.
+   event 상품은 원래 가격보다 싸게 파는 동안 히어로 '오픈 이벤트 특가' 띠와 '오픈 특가' 표시에 오른다. */
+const homePrices = (sp: SitePrices): HomePrice[] => [
   {
     label: '랜딩페이지 기본 플랜',
-    /* 소개 화면 견적표와 같은 숫자를 쓴다(landing-package.ts) */
-    ...LANDING_PRICE,
+    ...sp.landing,
+    event: true,
     startingAt: true,
     description: '가게 소개와 상담 문의를 한 페이지에 담는 원페이지 홈페이지입니다.',
     /* 포함 내용도 소개 화면 '랜딩페이지 기본형'과 같은 목록을 쓴다.
@@ -39,38 +40,38 @@ const PRICES: HomePrice[] = [
   },
   {
     label: '일반 웹사이트/기업형 홈페이지',
-    ...WEBSITE_PRICE,
+    ...sp.website,
+    event: true,
     startingAt: true,
     description: '기업 홍보에 적합한 가장 일반적인 홈페이지입니다.',
     items: ['메인 시안 2종~3종', '고객분석을 반영한 디자인', '콘텐츠 관리 또는 예약 관리 등', '회원관리', '기본형 관리자페이지', '반응형 (PC·모바일)', '최대 25페이지', '1년 무상 배포·서버 관리'],
   },
   {
     label: '프리미엄 맞춤형 홈페이지',
-    ...PREMIUM_PRICE,
+    ...sp.premium,
     startingAt: true,
     description: '기획부터 기능까지 원하는 대로 맞춰 만드는 홈페이지입니다.',
     items: ['100% 맞춤형 제작', '복잡한 기획/설계가 요구되는 작업', '특화된 관리자페이지', '50만원 상당의 상세페이지 디자인 쿠폰 제공'],
   },
 ]
 
-const EVENT_PRICES = PRICES.filter((p) => p.caseDiscount != null)
-
 /* 히어로 띠에서 상품 이름을 짧게 — 카드 제목은 그대로 둔다 */
 const SHORT_LABEL: Record<string, string> = {
   '일반 웹사이트/기업형 홈페이지': '업체 웹사이트 · 기업형',
 }
 
-/* 플랜 카드 오른쪽 위 '오픈 특가' 띠를 붙일 상품 — 강조 테두리(첫 카드)와는 따로 정한다 */
-const OPEN_SALE = new Set(['랜딩페이지 기본 플랜', '일반 웹사이트/기업형 홈페이지'])
+/* 이벤트 상품 중 지금 원래 가격보다 싸게 파는 것 — 어드민에서 원래 가격을 지우면 띠·표시가 빠진다 */
+const onSale = (p: HomePrice) => p.event === true && discountPercent({ price: p.price, was: p.was ?? null }) != null
 
 const wrap = 'mx-auto max-w-[1240px] px-5 md:px-8'
 
-export default function Home() {
+export default async function Home() {
+  const prices = homePrices(await getSitePrices())
   return (
     <main className="flex-1 bg-paper text-ink">
       {/* 히어로의 '플랜과 가격 보기'(#plans)가 부드럽게 내려가게 — 이 화면에서만 켠다 */}
       <HtmlClass names={['smooth-anchor']} />
-      <Hero />
+      <Hero prices={prices.filter(onSale)} />
       <Promises />
 
       {/* scroll-mt — 상단 헤더가 sticky 라 앵커로 내려오면 제목이 그 밑에 깔린다 */}
@@ -108,10 +109,10 @@ export default function Home() {
       </section>
 
       <Process />
-      <HomePlans />
+      <HomePlans prices={prices} />
 
       {/* 작업·플랜을 쭉 본 뒤 바로 의뢰로 넘어가는 자리 — 푸터 바로 위에 둔다 */}
-      <HomeCta prices={EVENT_PRICES} />
+      <HomeCta />
 
       {/* 디자인이 아니라 개발을 찾아온 손님을 받는 자리 */}
       <AgencyBanner />
@@ -174,7 +175,7 @@ function SectionHead({
   )
 }
 
-function Hero() {
+function Hero({ prices }: { prices: HomePrice[] }) {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       {/* 오른쪽 위에서 아주 옅게 번지는 장밋빛 — 아이보리 바탕이 납작해 보이지 않게 */}
@@ -231,32 +232,35 @@ function Hero() {
         </div>
       </div>
 
-      {/* 오픈 이벤트 특가 — 히어로 아래를 가로지르는 한 줄 */}
+      {/* 오픈 이벤트 특가 — 히어로 아래를 가로지르는 한 줄. 할인 중인 상품이 없으면 띠째 뺀다 */}
+      {prices.length > 0 && (
       <div className={wrap}>
         <dl className="grid gap-5 border-t border-line py-6 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] lg:items-center lg:gap-0 lg:py-7">
           <p className="flex items-center gap-2 text-[13px] font-semibold text-plum sm:col-span-2 lg:col-span-1 lg:pr-14">
             <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-plum motion-reduce:animate-none" />
-            오픈 이벤트 특가
+            {OPEN_EVENT_LABEL}
           </p>
-          {EVENT_PRICES.map((p) => (
+          {prices.map((p) => (
             <div key={p.label} className="lg:px-10 lg:not-last:border-r lg:not-last:border-line">
               <dt className="text-[13px] text-ink-soft">{SHORT_LABEL[p.label] ?? p.label}</dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-x-3 tabular-nums">
                 <s className="text-[13px] text-ink-faint decoration-ink-faint">
-                  <span className="sr-only">정상가 </span>
-                  {p.price.toLocaleString('ko-KR')}원
+                  <span className="sr-only">원래 가격 </span>
+                  {(p.was ?? p.price).toLocaleString('ko-KR')}원
                 </s>
                 <span>
                   <b className="text-[1.75rem] font-semibold tracking-[-0.03em] text-ink">
-                    {(p.price - (p.caseDiscount ?? 0)).toLocaleString('ko-KR')}
+                    {p.price.toLocaleString('ko-KR')}
                   </b>
                   <small className="ml-0.5 text-[13px] text-ink-soft">원부터</small>
                 </span>
+                <span className="text-[13px] font-semibold text-plum">{discountPercent({ price: p.price, was: p.was ?? null })}% 할인</span>
               </dd>
             </div>
           ))}
         </dl>
       </div>
+      )}
     </section>
   )
 }
@@ -319,7 +323,7 @@ const STEPS: [string, string][] = [
   ['오픈과 1년 관리', '배포 후 1년 동안 서버 관리를 무상으로 맡아 드려요.'],
 ]
 
-function HomePlans() {
+function HomePlans({ prices }: { prices: HomePrice[] }) {
   return (
     <section id="plans" aria-labelledby="plans-title" className="scroll-mt-16 bg-paper-2 py-16 md:py-24">
       <div className={wrap}>
@@ -334,9 +338,9 @@ function HomePlans() {
         {/* 카드마다 줄 수가 달라도 가격·설명·목록이 가로로 같은 높이에 오게 —
             넓은 화면에서는 각 카드를 부모 격자의 5줄에 걸치고(subgrid) 칸마다 요소를 둔다 */}
         <div className="grid max-w-[34rem] gap-5 lg:max-w-none lg:grid-cols-3 lg:gap-y-0">
-          {PRICES.filter(({ items }) => items.length > 0).map(({ label, description, items, ...p }, i) => {
+          {prices.filter(({ items }) => items.length > 0).map(({ label, description, items, event, ...p }, i) => {
             const pick = i === 0
-            const sale = OPEN_SALE.has(label)
+            const sale = onSale({ label, items, event, ...p })
             return (
               <article
                 key={label}
@@ -378,7 +382,6 @@ function HomePlans() {
         {/* 카드마다 두지 않고 여기 한 번만 */}
         <div className="mt-6 space-y-0.5 text-xs leading-relaxed text-ink-soft">
           <p>**개발 범위에 따라 견적이 달라집니다.</p>
-          <p>추가 할인은 완성된 홈페이지를 SOOM 사례로 게재하는 데 동의하시면 적용되는 한시적 이벤트 할인입니다.</p>
         </div>
       </div>
     </section>

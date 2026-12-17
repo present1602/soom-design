@@ -10,7 +10,8 @@ import {
   APP_INQUIRY_CATEGORY,
   DETAIL_INQUIRY_CATEGORY,
 } from '@/lib/landing-package'
-import { ABOUT_INQUIRY_CATEGORY, SITE_KINDS, ESTIMATE_EVENT_LABEL, LANDING_INCLUDES, LANDING_PRICE, SAMPLE_SITE_URL, won } from '@/lib/landing-package'
+import { ABOUT_INQUIRY_CATEGORY, SITE_KINDS, OPEN_EVENT_LABEL, LANDING_INCLUDES, SAMPLE_SITE_URL, discountPercent, won, type SitePrices } from '@/lib/landing-package'
+import { getSitePrices } from '@/lib/site-prices'
 
 export const metadata: Metadata = {
   title: '소개',
@@ -86,7 +87,8 @@ const STEPS = [
   { title: '검수 · 배포', description: '개발자의 코드·기능 검수를 거쳐 서비스를 공개합니다.' },
 ]
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const prices = await getSitePrices()
   return (
     <main className="flex-1 bg-paper text-ink">
       <section aria-labelledby="about-title" className="relative isolate overflow-hidden bg-paper">
@@ -146,12 +148,12 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <LandingPackage />
+      <LandingPackage prices={prices} />
       {/* 의뢰 유형 탭은 세 구역을 감싼 이 안에서만 따라 내려온다 */}
       <div className="relative">
         <ServiceTabs />
         <div id="service-website" className="scroll-mt-32">
-          <AddOns />
+          <AddOns prices={prices} />
         </div>
         <AppDesign />
         <DetailDesign />
@@ -209,9 +211,10 @@ export default function AboutPage() {
 }
 
 /* 랜딩페이지 기본형 — 샘플 사이트 목업 + 포함 내용 + 가격.
-   가격 숫자는 홈 가격 카드와 같은 곳(landing-package.ts)에서 온다. */
-function LandingPackage() {
-  const final = LANDING_PRICE.price - LANDING_PRICE.caseDiscount
+   가격은 홈 가격 카드와 같은 어드민 분야 가격(site-prices.ts)이다. 할인율은 두 금액으로 계산한다. */
+function LandingPackage({ prices }: { prices: SitePrices }) {
+  const { price, was } = prices.landing
+  const pct = discountPercent(prices.landing)
   return (
     <section id="landing-package" aria-labelledby="landing-package-title" className="scroll-mt-24 border-t border-line bg-paper-2">
       <div className={`${container} py-16 md:py-24`}>
@@ -257,32 +260,30 @@ function LandingPackage() {
               ))}
             </ul>
 
-            {/* 가격 — 정상가를 크게, 이벤트 할인은 아래에 한 단계 작게(견적표와 같은 문구) */}
+            {/* 가격 — 판매가를 크게, 원래 가격(줄 그음)과 할인율은 위에 작게 */}
             <div className="mt-8 border border-line bg-card p-6 shadow-[0_24px_48px_-32px_rgb(91_42_61/0.4)]">
+              {pct != null && (
+                <p className="mb-3 flex items-start gap-1.5 text-xs font-semibold leading-snug text-violet-700">
+                  <span aria-hidden className="text-orange-400">✦</span>
+                  {OPEN_EVENT_LABEL}
+                </p>
+              )}
               <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
                 <div>
-                  <p className="text-xs font-medium text-neutral-500">
-                    <s className="tabular-nums text-neutral-400">
-                      <span className="sr-only">할인 전 </span>최소 {won(LANDING_PRICE.was)}~
-                    </s>
-                  </p>
+                  {pct != null && was != null && (
+                    <p className="flex items-baseline gap-2 text-xs font-medium text-neutral-500">
+                      <s className="tabular-nums text-neutral-400">
+                        <span className="sr-only">할인 전 </span>최소 {won(was)}~
+                      </s>
+                      <span className="font-bold text-violet-600">{pct}% 할인</span>
+                    </p>
+                  )}
                   <p className="mt-1 text-[2.25rem] font-extrabold leading-none tracking-tight tabular-nums text-neutral-900">
-                    {LANDING_PRICE.price.toLocaleString('ko-KR')}
+                    {price.toLocaleString('ko-KR')}
                     <span className="ml-1 text-base font-bold">원~</span>
                   </p>
                 </div>
                 <p className="text-xs text-neutral-400">VAT 별도</p>
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 bg-violet-50 px-4 py-3.5 ring-1 ring-inset ring-violet-100">
-                <p className="flex min-w-0 items-start gap-1.5 text-xs font-semibold leading-snug text-violet-700">
-                  <span aria-hidden className="text-orange-400">✦</span>
-                  {ESTIMATE_EVENT_LABEL}
-                </p>
-                <p className="text-2xl font-extrabold tracking-tight tabular-nums text-violet-600">
-                  {final.toLocaleString('ko-KR')}
-                  <span className="ml-0.5 text-sm font-bold">원~</span>
-                </p>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -401,7 +402,7 @@ function DetailDesign() {
 }
 
 /* 추가 기능 — 기본형 위에 필요한 것만 더하는 구조를 견적표로 보여 준다 */
-function AddOns() {
+function AddOns({ prices }: { prices: SitePrices }) {
   return (
     <section id="add-ons" aria-labelledby="add-ons-title" className="scroll-mt-32 bg-paper">
       <div className={`${container} py-16 md:py-24`}>
@@ -434,7 +435,7 @@ function AddOns() {
         </p>
 
         <div className="mt-6">
-          <EstimateBuilder />
+          <EstimateBuilder prices={prices} />
         </div>
       </div>
     </section>
